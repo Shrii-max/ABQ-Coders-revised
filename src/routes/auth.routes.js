@@ -5,6 +5,8 @@ const rateLimit = require('express-rate-limit');
 const {
   signup,
   login,
+  verifyOTP,
+  resendOTP,
   refreshToken,
   logout,
   getMe,
@@ -17,6 +19,11 @@ const loginLimiter = rateLimit({
   max: 10, // max 10 attempts per window per IP
   message: { success: false, message: 'Too many login attempts, try again later' },
 });
+const otpLimiter = rateLimit({
+  windowMs: 5 * 60 * 1000, // 5 minutes
+  max: 3, // max 3 OTP requests per 5 min
+  message: { success: false, message: 'Too many OTP requests, try again later' },
+});
 
 /**
  * @route   POST /api/auth/signup
@@ -25,6 +32,22 @@ const loginLimiter = rateLimit({
  * @body    { name: string, email: string, password: string }
  */
 router.post('/signup', signup);
+
+/**
+ * @route   POST /api/auth/verify-otp
+ * @desc    Verify OTP and activate user account (returns tokens on success)
+ * @access  Public
+ * @body    { email: string, otp: string }
+ */
+router.post('/verify-otp', verifyOTP);
+
+/**
+ * @route   POST /api/auth/resend-otp
+ * @desc    Resend a new OTP to user's email
+ * @access  Public
+ * @body    { email: string }
+ */
+router.post('/resend-otp', otpLimiter, resendOTP);
 
 /**
  * @route   POST /api/auth/login

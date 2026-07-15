@@ -1,20 +1,21 @@
 const User = require('../models/user');
 const { generateAccessToken, generateRefreshToken } = require('../utils/generateToken');
 const { validateSignup, validateLogin } = require('../utils/validators');
+const generateOTP = require('../utils/generateOTP');
+const { sendOTPEmail } = require('../services/emailService');
 const jwt = require('jsonwebtoken');
 
 const MAX_LOGIN_ATTEMPTS = 5;
-const LOCK_TIME = 15 * 60 * 1000; // 15 minutes
+const LOCK_TIME = 15 * 60 * 1000;
 
-// Cookie options — production ready
 const cookieOptions = {
   httpOnly: true,
   secure: process.env.NODE_ENV === 'production',
   sameSite: 'strict',
-  maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+  maxAge: 7 * 24 * 60 * 60 * 1000,
 };
 
-// SIGNUP
+// SIGNUP (updated — ab OTP bhi bhejta hai)
 exports.signup = async (req, res) => {
   try {
     const { error } = validateSignup(req.body);
@@ -29,18 +30,72 @@ exports.signup = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Email already registered' });
     }
 
-    const user = await User.create({ name, email, password });
+    const otp = generateOTP();
+    const otpExpiry = Date.now() + 10 * 60 * 1000; // 10 minutes
+
+    const user = await User.create({
+      name,
+      email,
+      password,
+      otp,
+      otpExpiry,
+    });
+
+    // OTP email bhejo
+    await sendOTPEmail(user.email, otp, user.name);
+
+    res.status(201).json({
+      success: true,
+      message: 'Signup successful. OTP sent to your email for verification.',
+      email: user.email,
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// VERIFY OTP
+exports.verifyOTP = async (req, res) => {
+  try {
+    const { email, otp } = req.body;
+
+    if (!email || !otp) {
+      return res.status(400).json({ success: false, message: 'Email and OTP are required' });
+    }
+
+    const user = await User.findOne({ email }).select('+otp +otpExpiry');
+
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    if (user.isVerified) {
+      return res.status(400).json({ success: false, message: 'User already verified' });
+    }
+
+    if (user.otp !== otp) {
+      return res.status(400).json({ success: false, message: 'Invalid OTP' });
+    }
+
+    if (Date.now() > user.otpExpiry) {
+      return res.status(400).json({ success: false, message: 'OTP expired. Please request a new one.' });
+    }
+
+    user.isVerified = true;
+    user.otp = undefined;
+    user.otpExpiry = undefined;
 
     const accessToken = generateAccessToken(user._id, user.role);
     const refreshToken = generateRefreshToken(user._id);
-
     user.refreshToken = refreshToken;
+
     await user.save();
 
     res.cookie('refreshToken', refreshToken, cookieOptions);
 
-    res.status(201).json({
+    res.status(200).json({
       success: true,
+      message: 'Email verified successfully',
       accessToken,
       user: { id: user._id, name: user.name, email: user.email, role: user.role },
     });
@@ -49,7 +104,34 @@ exports.signup = async (req, res) => {
   }
 };
 
-// LOGIN
+// RESEND OTP
+exports.resendOTP = async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    const user = await User.findOne({ email });
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    if (user.isVerified) {
+      return res.status(400).json({ success: false, message: 'User already verified' });
+    }
+
+    const otp = generateOTP();
+    user.otp = otp;
+    user.otpExpiry = Date.now() + 10 * 60 * 1000;
+    await user.save();
+
+    await sendOTPEmail(user.email, otp, user.name);
+
+    res.status(200).json({ success: true, message: 'New OTP sent to your email' });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// LOGIN (updated — verified check add kiya)
 exports.login = async (req, res) => {
   try {
     const { error } = validateLogin(req.body);
@@ -64,7 +146,10 @@ exports.login = async (req, res) => {
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
 
-    // Account lock check (brute-force protection)
+    if (!user.isVerified) {
+      return res.status(403).json({ success: false, message: 'Please verify your email before logging in' });
+    }
+
     if (user.isLocked()) {
       return res.status(423).json({
         success: false,
@@ -83,7 +168,6 @@ exports.login = async (req, res) => {
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
 
-    // Reset attempts on successful login
     user.loginAttempts = 0;
     user.lockUntil = undefined;
 
