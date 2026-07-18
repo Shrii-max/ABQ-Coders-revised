@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const rateLimit = require('express-rate-limit');
+const passport = require('../config/passport');
 
 const {
   signup,
@@ -10,18 +11,18 @@ const {
   refreshToken,
   logout,
   getMe,
+  googleCallback,
 } = require('../controllers/auth.controller');
 const protect = require('../middleware.js/auth.middleware');
 
-// Rate limiter — brute-force protection on login
 const loginLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 10, // max 10 attempts per window per IP
+  windowMs: 15 * 60 * 1000,
+  max: 10,
   message: { success: false, message: 'Too many login attempts, try again later' },
 });
 const otpLimiter = rateLimit({
-  windowMs: 5 * 60 * 1000, // 5 minutes
-  max: 3, // max 3 OTP requests per 5 min
+  windowMs: 5 * 60 * 1000,
+  max: 3,
   message: { success: false, message: 'Too many OTP requests, try again later' },
 });
 
@@ -51,17 +52,37 @@ router.post('/resend-otp', otpLimiter, resendOTP);
 
 /**
  * @route   POST /api/auth/login
- * @desc    Authenticate user & return access token (refresh token set as httpOnly cookie)
+ * @desc    Authenticate user & return access token
  * @access  Public
  * @body    { email: string, password: string }
  */
 router.post('/login', loginLimiter, login);
 
 /**
+ * @route   GET /api/auth/google
+ * @desc    Redirect user to Google's OAuth consent screen
+ * @access  Public
+ */
+router.get(
+  '/google',
+  passport.authenticate('google', { scope: ['profile', 'email'], session: false })
+);
+
+/**
+ * @route   GET /api/auth/google/callback
+ * @desc    Google OAuth callback — issues JWT tokens and redirects to frontend
+ * @access  Public
+ */
+router.get(
+  '/google/callback',
+  passport.authenticate('google', { scope: ['profile', 'email'], session: false, failureRedirect: '/login' }),
+  googleCallback
+);
+
+/**
  * @route   POST /api/auth/refresh
- * @desc    Generate new access token using refresh token from httpOnly cookie
+ * @desc    Generate new access token using refresh token cookie
  * @access  Public (requires valid refreshToken cookie)
- * @body    none — refreshToken sent via cookie
  */
 router.post('/refresh', refreshToken);
 
@@ -69,14 +90,13 @@ router.post('/refresh', refreshToken);
  * @route   POST /api/auth/logout
  * @desc    Clear refresh token from DB and cookie
  * @access  Public
- * @body    none — refreshToken sent via cookie
  */
 router.post('/logout', logout);
 
 /**
  * @route   GET /api/auth/me
  * @desc    Get currently logged-in user's profile
- * @access  Private (requires Bearer access token)
+ * @access  Private
  * @header  Authorization: Bearer <accessToken>
  */
 router.get('/me', protect, getMe);

@@ -15,10 +15,12 @@ import AdminLayout from "@/pages/admin-layout";
 import AdminIndexPage from "@/pages/admin-index";
 import AdminUsersPage from "@/pages/admin-users";
 import NotFoundPage from "@/pages/not-found";
+import AuthSuccessPage from "@/pages/auth-success";
 
 export const router = createBrowserRouter([
   { path: "/", element: <LandingPage /> },
   { path: "/auth", element: <AuthPage /> },
+  { path: "/auth/success", element: <AuthSuccessPage /> },
   { path: "/verify-otp", element: <VerifyOTPPage /> },
   { path: "/browse", element: <BrowsePage /> },
   { path: "/items/:itemId", element: <ItemDetailPage /> },
