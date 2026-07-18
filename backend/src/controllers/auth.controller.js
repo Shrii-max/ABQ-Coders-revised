@@ -240,3 +240,27 @@ exports.getMe = async (req, res) => {
     res.status(500).json({ success: false, message: err.message });
   }
 };
+
+// GOOGLE OAUTH CALLBACK — Passport se verified user milta hai req.user me
+exports.googleCallback = async (req, res) => {
+  try {
+    const user = req.user; // passport middleware se attach hota hai
+
+    if (!user) {
+      return res.redirect(`${process.env.CLIENT_URL}/login?error=google_auth_failed`);
+    }
+
+    const accessToken = generateAccessToken(user._id, user.role);
+    const refreshToken = generateRefreshToken(user._id);
+
+    user.refreshToken = refreshToken;
+    await user.save();
+
+    res.cookie('refreshToken', refreshToken, cookieOptions);
+
+    // Frontend ko redirect karo access token ke saath
+    return res.redirect(`${process.env.CLIENT_URL}/auth/success?token=${accessToken}`);
+  } catch (err) {
+    return res.redirect(`${process.env.CLIENT_URL}/login?error=server_error`);
+  }
+};

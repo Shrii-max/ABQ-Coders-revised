@@ -9,3 +9,5 @@ connectDB().then(() => {
     console.log(`Server running on port ${PORT} in ${process.env.NODE_ENV} mode`);
   });
 });
+console.log('CLIENT_ID:', process.env.GOOGLE_CLIENT_ID);
+console.log('CALLBACK:', process.env.GOOGLE_CALLBACK_URL);

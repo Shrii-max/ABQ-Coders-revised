@@ -178,8 +178,8 @@ setUser(user);
                 <div className="relative flex justify-center text-xs uppercase"><span className="bg-card px-2 text-muted-foreground">Or continue with</span></div>
               </div>
               <div className="mt-4 grid grid-cols-2 gap-3">
-                <Button variant="outline" className="rounded-xl" onClick={() => toast("Google sign-in stub")}>Google</Button>
-                <Button variant="outline" className="rounded-xl" onClick={() => toast("Apple sign-in stub")}>Apple</Button>
+                <Button variant="outline" className="rounded-xl" type="button" onClick={() => window.location.href = "http://localhost:5000/api/auth/google"}>Google</Button>
+                <Button variant="outline" className="rounded-xl" type="button" onClick={() => toast("Apple sign-in stub")}>Apple</Button>
               </div>
             </div>
 
