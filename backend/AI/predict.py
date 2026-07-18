@@ -1,13 +1,17 @@
 import joblib
 import pandas as pd
-
+from pathlib import Path
 # ============================================
 # Load Saved Files
 # ============================================
 
-model = joblib.load("saved_modules/model.pkl")
+BASE_DIR = Path(__file__).resolve().parent
 
-encoder = joblib.load("saved_modules/encoder.pkl")
+MODEL_PATH = BASE_DIR / "saved_modules" / "model.pkl"
+ENCODER_PATH = BASE_DIR / "saved_modules" / "encoder.pkl"
+
+model = joblib.load(MODEL_PATH)
+encoder = joblib.load(ENCODER_PATH)
 
 # ============================================
 # Sample Data
@@ -33,4 +37,4 @@ prediction = model.predict(new_item_encoded)
 
 prediction = round(max(0, prediction[0]))
 
-print("Predicted Price :", prediction)
+print(prediction)

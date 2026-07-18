@@ -1,3 +1,4 @@
+const aiRoutes = require("./routes/ai.routes");
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -5,6 +6,7 @@ const cookieParser = require('cookie-parser');
 
 const authRoutes = require('./routes/auth.routes');
 const errorHandler = require('./middleware.js/errorHandler');
+
 
 const app = express();
 
@@ -25,5 +27,6 @@ app.get('/api/health', (req, res) => res.status(200).json({ status: 'OK' }));
 
 // Error handler (hamesha sabse last me)
 app.use(errorHandler);
+app.use("/api/ai", aiRoutes);
 
 module.exports = app;
